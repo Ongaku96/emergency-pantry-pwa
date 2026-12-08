@@ -2,11 +2,14 @@ import React, { createContext, useContext, useEffect, useState } from 'react';
 import type { User, Session } from '@supabase/supabase-js';
 import { getSupabase, isSupabaseConfigured } from '../lib/supabase';
 
+export const DEMO_USER_ID = '00000000-0000-0000-0000-000000000001';
+
 interface AuthContextType {
   user: User | null;
   session: Session | null;
   loading: boolean;
   isDemoUser: boolean;
+  isAuthenticated: boolean;
   signIn: (email: string, password: string) => Promise<{ error: Error | null }>;
   signUp: (email: string, password: string) => Promise<{ error: Error | null; user: User | null }>;
   signOut: () => Promise<void>;
@@ -17,7 +20,7 @@ interface AuthContextType {
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
 
 const DEMO_USER: User = {
-  id: '00000000-0000-0000-0000-000000000001',
+  id: DEMO_USER_ID,
   app_metadata: {},
   user_metadata: { full_name: 'Prepared Citizen (Demo)' },
   aud: 'authenticated',
@@ -62,10 +65,12 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         localStorage.removeItem('sentinel_is_demo_mode');
       } else {
         const wasDemo = localStorage.getItem('sentinel_is_demo_mode') === 'true';
-        if (wasDemo) {
+        if (wasDemo || !localStorage.getItem('sentinel_first_run_seen')) {
           setUser(DEMO_USER);
           setIsDemoUser(true);
           localStorage.setItem('sentinel_current_user_id', DEMO_USER.id);
+          localStorage.setItem('sentinel_is_demo_mode', 'true');
+          localStorage.setItem('sentinel_first_run_seen', 'true');
         }
       }
       setLoading(false);
@@ -149,6 +154,8 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     localStorage.setItem('sentinel_is_demo_mode', 'true');
   };
 
+  const isAuthenticated = Boolean(configured && session?.user && !isDemoUser);
+
   return (
     <AuthContext.Provider
       value={{
@@ -156,6 +163,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         session,
         loading,
         isDemoUser,
+        isAuthenticated,
         signIn,
         signUp,
         signOut,

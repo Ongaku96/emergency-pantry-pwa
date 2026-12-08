@@ -1,11 +1,11 @@
 import { useState, useEffect, useCallback } from 'react';
 import type { PantryItem } from '../types/pantry';
-import { getLocalItems, putLocalItem } from '../lib/db';
+import { getLocalItems, putLocalItem, getKeyValue, setKeyValue } from '../lib/db';
 import { syncEngine, type SyncState } from '../lib/sync';
 import { getDaysRemaining } from '../lib/dateUtils';
-import { useAuth } from '../context/AuthContext';
+import { useAuth, DEMO_USER_ID } from '../context/AuthContext';
 
-// Default seed sample data for new accounts or demo mode
+// Default seed sample data for first-time Demo / Local usage
 const SEED_ITEMS: Omit<PantryItem, 'id' | 'user_id'>[] = [
   {
     name: 'Bottled Spring Water (6x 1.5L Packs)',
@@ -66,8 +66,8 @@ const SEED_ITEMS: Omit<PantryItem, 'id' | 'user_id'>[] = [
 ];
 
 export function usePantry() {
-  const { user } = useAuth();
-  const userId = user?.id || '00000000-0000-0000-0000-000000000001';
+  const { user, isAuthenticated, loading: authLoading } = useAuth();
+  const userId = user?.id || DEMO_USER_ID;
 
   const [items, setItems] = useState<PantryItem[]>([]);
   const [loading, setLoading] = useState(true);
@@ -82,64 +82,73 @@ export function usePantry() {
   const reloadFromDB = useCallback(async () => {
     try {
       let local = await getLocalItems(userId);
-      // Auto-seed for new demo/user if empty
-      if (local.length === 0) {
-        const seeded: PantryItem[] = SEED_ITEMS.map((item, idx) => ({
+      const alreadySeeded = await getKeyValue<boolean>(`seeded:${userId}`);
+
+      // Auto-seed ONLY once for local/demo mode if never seeded before
+      if (local.length === 0 && !alreadySeeded && !isAuthenticated) {
+        const nowIso = new Date().toISOString();
+        const seeded: PantryItem[] = SEED_ITEMS.map((item) => ({
           ...item,
-          id: `seed-${idx + 1}-${Date.now()}`,
+          id: crypto.randomUUID(),
           user_id: userId,
-          created_at: new Date().toISOString(),
-          updated_at: new Date().toISOString(),
+          created_at: nowIso,
+          updated_at: nowIso,
           _sync_status: 'synced',
         }));
         for (const s of seeded) {
           await putLocalItem(s);
         }
+        await setKeyValue(`seeded:${userId}`, true);
         local = seeded;
+      } else if (local.length > 0 && !alreadySeeded) {
+        await setKeyValue(`seeded:${userId}`, true);
       }
+
       setItems(local);
     } catch (err) {
       console.error('Error reading items from DB:', err);
     } finally {
       setLoading(false);
     }
-  }, [userId]);
+  }, [userId, isAuthenticated]);
 
-  // Subscribe to sync state changes & load DB
+  // Subscribe to sync state changes & load DB once auth finishes hydrating
   useEffect(() => {
+    if (authLoading) return;
+
     reloadFromDB();
+    syncEngine.refreshPendingCount(userId);
 
     const unsubscribe = syncEngine.subscribe((state) => {
       setSyncState(state);
-      if (state.status === 'idle') {
+      if (state.status === 'idle' || state.status === 'error') {
         reloadFromDB();
       }
     });
 
-    // Trigger initial sync on mount if online
-    if (navigator.onLine && user) {
+    if (navigator.onLine && isAuthenticated) {
       syncEngine.sync(userId).then(() => reloadFromDB());
     }
 
     return () => {
       unsubscribe();
     };
-  }, [userId, user, reloadFromDB]);
+  }, [authLoading, userId, isAuthenticated, reloadFromDB]);
 
   const addItem = async (itemData: Omit<PantryItem, 'id' | 'user_id'>) => {
+    const nowIso = new Date().toISOString();
     const newItem: PantryItem = {
       ...itemData,
       id: crypto.randomUUID(),
       user_id: userId,
-      created_at: new Date().toISOString(),
-      updated_at: new Date().toISOString(),
+      created_at: nowIso,
+      updated_at: nowIso,
     };
 
-    // Optimistic UI update
+    await setKeyValue(`seeded:${userId}`, true);
     setItems((prev) => [newItem, ...prev]);
 
-    // Save to DB and sync queue
-    await syncEngine.saveItem(newItem, true);
+    await syncEngine.saveItem(newItem, true, isAuthenticated);
     await reloadFromDB();
   };
 
@@ -150,13 +159,14 @@ export function usePantry() {
     };
 
     setItems((prev) => prev.map((it) => (it.id === item.id ? updated : it)));
-    await syncEngine.saveItem(updated, false);
+    await syncEngine.saveItem(updated, false, isAuthenticated);
     await reloadFromDB();
   };
 
   const deleteItem = async (item: PantryItem) => {
+    await setKeyValue(`seeded:${userId}`, true);
     setItems((prev) => prev.filter((it) => it.id !== item.id));
-    await syncEngine.removeItem(item);
+    await syncEngine.removeItem(item, isAuthenticated);
     await reloadFromDB();
   };
 
@@ -211,7 +221,6 @@ export function usePantry() {
         goodCount++;
       }
 
-      // Calculate water reserves
       if (item.category === 'Water & Drinks') {
         const qty = Number(item.quantity) || 0;
         if (item.unit === 'liters') {
@@ -219,17 +228,15 @@ export function usePantry() {
         } else if (item.unit === 'gallons') {
           waterLiters += qty * 3.785;
         } else if (item.unit === 'bottles') {
-          waterLiters += qty * 1.5; // Average 1.5L bottle
+          waterLiters += qty * 1.5;
         }
       }
     }
 
-    // Recommended water rule of thumb: 3.8 liters per person per day (household of 2 = 7.6L/day)
     const dailyWaterDemand = 7.6;
     const waterDaysCovered = Math.floor(waterLiters / dailyWaterDemand);
 
-    // Readiness score calculation (0 - 100)
-    let score = 30; // base score for having an emergency pantry
+    let score = 30;
     if (items.length >= 5) score += 20;
     if (waterDaysCovered >= 3) score += 15;
     if (waterDaysCovered >= 7) score += 10;

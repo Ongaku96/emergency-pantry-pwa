@@ -9,7 +9,7 @@ import {
   Check,
 } from 'lucide-react';
 import { supabaseUrl, supabaseAnonKey, updateSupabaseConfig, isSupabaseConfigured } from '../../lib/supabase';
-import { clearLocalItems } from '../../lib/db';
+import { resetLocalDatabase } from '../../lib/db';
 
 interface SettingsModalProps {
   isOpen: boolean;
@@ -40,7 +40,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({ isOpen, onClose, o
 
   const handleClearDatabase = async () => {
     if (confirm('Clear local IndexedDB pantry database and reload sample items?')) {
-      await clearLocalItems();
+      await resetLocalDatabase();
       onResetData();
       onClose();
     }

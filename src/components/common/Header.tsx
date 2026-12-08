@@ -62,6 +62,18 @@ export const Header: React.FC<HeaderProps> = ({
         </span>
       );
     }
+    if (syncState.status === 'error') {
+      return (
+        <button
+          onClick={onSync}
+          className="inline-flex items-center gap-1 px-2 py-1 rounded-lg text-[11px] font-semibold bg-[#F9E4E2] text-[#A83835]"
+          title={syncState.errorMessage || 'Sync failed. Tap to retry.'}
+        >
+          <RefreshCw className="w-3 h-3" />
+          <span>Retry</span>
+        </button>
+      );
+    }
     if (syncState.pendingCount > 0) {
       return (
         <button

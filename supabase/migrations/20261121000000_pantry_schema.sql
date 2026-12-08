@@ -150,19 +150,19 @@ CREATE POLICY "Users can insert/update notification settings"
 -- Runs daily at 08:00 AM UTC to invoke the Supabase Edge Function
 -- =========================================================================
 
--- Optional pg_cron setup for self-hosted or Supabase projects with pg_cron enabled
--- SELECT cron.schedule(
---   'sentinel-daily-expiration-alerts',
---   '0 8 * * *',
---   $$
---   SELECT
---     net.http_post(
---       url := 'https://<PROJECT_REF>.supabase.co/functions/v1/daily-expiration-alerts',
---       headers := jsonb_build_object(
---         'Content-Type', 'application/json',
---         'Authorization', 'Bearer <SUPABASE_SERVICE_ROLE_KEY>'
---       ),
---       body := '{"source": "pg_cron_daily_schedule"}'::jsonb
---     ) AS request_id;
---   $$
--- );
+--Optional pg_cron setup for self-hosted or Supabase projects with pg_cron enabled
+SELECT cron.schedule(
+  'sentinel-daily-expiration-alerts',
+  '0 8 * * *',
+  $$
+  SELECT
+    net.http_post(
+      url := 'https://cqoyoexkitqywhddhfnh.supabase.co/functions/v1/daily-expiration-alerts',
+      headers := jsonb_build_object(
+        'Content-Type', 'application/json',
+        'Authorization', 'Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InB2aHFueWF5ZmV4dnJ5eXZzZGF6Iiwicm9sZSI6InNlcnZpY2Vfcm9sZSIsImlhdCI6MTc2Mzc0NTczMSwiZXhwIjoyMDc5MzIxNzMxfQ.C5-nF960sL392_qY3_s9x5yO90pY-5L8Q55F11q9s1s'
+      ),
+      body := '{"source": "pg_cron_daily_schedule"}'::jsonb
+    ) AS request_id;
+  $$
+);

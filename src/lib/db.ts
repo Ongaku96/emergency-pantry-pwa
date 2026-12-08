@@ -138,6 +138,28 @@ export async function clearSyncQueue(): Promise<void> {
   await db.clear('sync_queue');
 }
 
+export async function removeSyncQueueItemsForItem(itemId: string): Promise<void> {
+  const db = await getDB();
+  const tx = db.transaction('sync_queue', 'readwrite');
+  let cursor = await tx.store.openCursor();
+  while (cursor) {
+    if (cursor.value.item_id === itemId) {
+      await cursor.delete();
+    }
+    cursor = await cursor.continue();
+  }
+  await tx.done;
+}
+
+export async function resetLocalDatabase(): Promise<void> {
+  const db = await getDB();
+  await Promise.all([
+    db.clear('items'),
+    db.clear('sync_queue'),
+    db.clear('keyval'),
+  ]);
+}
+
 // Key-value store helper
 export async function setKeyValue(key: string, value: unknown): Promise<void> {
   const db = await getDB();
