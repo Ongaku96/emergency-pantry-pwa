@@ -1,0 +1,29 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" fill="none">
+  <defs>
+    <linearGradient id="shieldGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#f59e0b" />
+      <stop offset="100%" stop-color="#10b981" />
+    </linearGradient>
+    <linearGradient id="bgGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#0f172a" />
+      <stop offset="100%" stop-color="#020617" />
+    </linearGradient>
+  </defs>
+  <!-- Background Rounded Rect -->
+  <rect width="512" height="512" rx="128" fill="url(#bgGrad)" />
+  <rect x="16" y="16" width="480" height="480" rx="112" stroke="#334155" stroke-width="8" opacity="0.5" />
+  
+  <!-- Outer Shield Outline -->
+  <path d="M256 64L112 128V248C112 344 176 424 256 448C336 424 400 344 400 248V128L256 64Z" fill="url(#shieldGrad)" />
+  
+  <!-- Inner Shield Contrast -->
+  <path d="M256 88L136 142V244C136 326 188 396 256 418C324 396 376 326 376 244V142L256 88Z" fill="#0b1120" />
+
+  <!-- Pantry / Box Symbol -->
+  <path d="M196 200L256 168L316 200V268L256 300L196 268V200Z" stroke="#f59e0b" stroke-width="12" stroke-linejoin="round" fill="#1e293b" />
+  <path d="M256 168V300" stroke="#f59e0b" stroke-width="12" stroke-linecap="round" />
+  <path d="M196 200L256 234L316 200" stroke="#f59e0b" stroke-width="12" stroke-linejoin="round" />
+  
+  <!-- Food / Emergency Cross Accent -->
+  <path d="M256 324V364M236 344H276" stroke="#10b981" stroke-width="14" stroke-linecap="round" />
+</svg>
